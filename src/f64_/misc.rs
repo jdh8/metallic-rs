@@ -617,9 +617,14 @@ pub fn fast_mul_add(x: f64, y: f64, a: f64) -> f64 {
         return x * y + a;
     }
 
+    // Either rounding of `relaxed_madd` is acceptable here, so it needs no
+    // probe.
+    #[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
+    return crate::wasm_relaxed_madd::madd(x, y, a);
+
     // Every other target (compile-time FMA, aarch64 where fp-armv8 is
-    // baseline, wasm32, …): delegate to Rust's `mul_add`, which LLVM
-    // lowers correctly.
+    // baseline, wasm32 without relaxed SIMD, …): delegate to Rust's
+    // `mul_add`, which LLVM lowers correctly.
     x.mul_add(y, a)
 }
 
@@ -627,8 +632,10 @@ pub fn fast_mul_add(x: f64, y: f64, a: f64) -> f64 {
 ///
 /// Always computes `x * y + a` as a single fused operation.  On `x86`/`x86_64`
 /// without a compile-time `+fma` target feature the FMA instruction is
-/// selected at runtime; on targets where the FMA instruction is unavailable
-/// it falls back to the platform's software `fma` implementation.
+/// selected at runtime.  On `wasm32` built with `+relaxed-simd`, the first
+/// call checks whether the engine fuses `f64x2.relaxed_madd` and uses it if
+/// so.  Where no fused instruction is available it falls back to the
+/// platform's software `fma` implementation.
 ///
 /// Use this instead of `x.mul_add(y, a)` for error-free transforms, residual
 /// tests, and double-double compensation, where the single rounding of a true
@@ -658,6 +665,11 @@ pub fn fma(x: f64, y: f64, a: f64) -> f64 {
             // SAFETY: runtime check confirmed FMA is available on this CPU.
             return unsafe { force_fma(x, y, a) };
         }
+    }
+
+    #[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
+    if crate::wasm_relaxed_madd::is_fused() {
+        return crate::wasm_relaxed_madd::madd(x, y, a);
     }
 
     x.mul_add(y, a)
