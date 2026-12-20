@@ -65,6 +65,29 @@ jobs:
     - name: Build library on MSRV forcing no-FMA fallback
       run: cargo build --lib --features _no_fma --verbose
 
+  # `fma`/`fmaf` choose between relaxed SIMD's `relaxed_madd` and the
+  # software fallback at runtime; check that both builds compile.
+  wasm:
+    runs-on: ubuntu-latest
+    env:
+      RUSTFLAGS: ""
+    steps:
+    - uses: actions/checkout@v6
+    - name: Install Rust 1.85 (declared MSRV) with the wasm32 target
+      uses: dtolnay/rust-toolchain@1.85
+      with:
+        targets: wasm32-unknown-unknown
+    - name: Restore Rust cache
+      uses: Swatinem/rust-cache@v2
+      with:
+        shared-key: wasm
+    - name: Build library for wasm32
+      run: cargo build --lib --target wasm32-unknown-unknown --verbose
+    - name: Build library for wasm32 with relaxed SIMD
+      run: cargo build --lib --target wasm32-unknown-unknown --verbose
+      env:
+        RUSTFLAGS: -Ctarget-feature=+simd128,+relaxed-simd
+
   format:
     runs-on: ubuntu-latest
     steps:

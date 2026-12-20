@@ -15,6 +15,8 @@ use fast_polynomial::poly_array as poly;
 mod f128_;
 mod f32_;
 mod f64_;
+#[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
+mod wasm_relaxed_madd;
 
 // Flat libm-style public API: `f64` keeps the bare C name, `f32` gets the `f`
 // suffix.  Implementation modules use the same names directly.

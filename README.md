@@ -101,11 +101,19 @@ are reported as tested, not proven.
 ## Enable [fused multiply-add][fma] for best performance
 
 This crate leans heavily on the fused multiply-add instruction.  Most modern
-targets &mdash; `AArch64`, RISC-V with `Zfa`, WebAssembly with `relaxed-simd`
-&mdash; enable it by default.  On x86-64, however, Rust's default `generic`
-target does not, so the crate silently falls back to a slower path with
+targets &mdash; `AArch64`, RISC-V with `Zfa` &mdash; enable it by default.  On
+x86-64, however, Rust's default `generic` target does not, so the crate
+silently falls back to a slower path with
 [double rounding][double-rounding] and emits a `cargo:warning` from `build.rs`
 at compile time.
+
+WebAssembly has no scalar FMA instruction.  Built with
+`-Ctarget-feature=+simd128,+relaxed-simd`, the crate uses relaxed SIMD's
+`relaxed_madd` instead, which the engine may or may not fuse.  The first call
+that needs an exact FMA checks which behavior the engine has, uses the
+instruction if it is fused, and otherwise uses software FMA, so results are
+identical either way.  The engine must support relaxed SIMD to load such a
+module.
 
 To opt in, ask `rustc` for a CPU baseline that includes FMA.  Pick whichever is
 most convenient:

@@ -248,8 +248,10 @@ pub const fn u32_sign_bit(sign: Sign) -> u32 {
 ///
 /// Always computes `x * y + a` as a single fused operation.  On `x86`/`x86_64`
 /// without a compile-time `+fma` target feature the FMA instruction is
-/// selected at runtime; on targets where the FMA instruction is unavailable
-/// it falls back to the platform's software `fmaf` implementation.
+/// selected at runtime.  On `wasm32` built with `+relaxed-simd`, the first
+/// call checks whether the engine fuses `f32x4.relaxed_madd` and uses it if
+/// so.  Where no fused instruction is available it falls back to the
+/// platform's software `fmaf` implementation.
 ///
 /// Use this instead of `x.mul_add(y, a)` for error-free transforms and
 /// residual tests on `f32` values.  For polynomial hot paths where a lost low
@@ -275,6 +277,11 @@ pub fn fmaf(x: f32, y: f32, a: f32) -> f32 {
             // SAFETY: runtime check confirmed FMA is available on this CPU.
             return unsafe { force_fma(x, y, a) };
         }
+    }
+
+    #[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
+    if crate::wasm_relaxed_madd::is_fusedf() {
+        return crate::wasm_relaxed_madd::maddf(x, y, a);
     }
 
     x.mul_add(y, a)
