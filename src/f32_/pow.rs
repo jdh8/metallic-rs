@@ -17,6 +17,11 @@ const LOG2E_DD: DoubleDouble = DoubleDouble {
 /// argument carries enough precision that the round is correct for [`powf`].
 #[inline]
 fn exp2_dd(e: DoubleDouble) -> f32 {
+    // A NaN exponent fails both range checks below and must not reach the
+    // unchecked conversion.
+    if e.high.is_nan() {
+        return f32::NAN;
+    }
     if e.high > 130.0 {
         return f32::INFINITY;
     }
@@ -28,6 +33,7 @@ fn exp2_dd(e: DoubleDouble) -> f32 {
     let h = DoubleDouble::from_sum(e.high - n, e.low);
     let m = poly_dd(h, &EXP2_CE);
 
+    debug_assert!((-160.0..=130.0).contains(&n));
     // SAFETY: `-160 ≤ e.high ≤ 130` bounds `n`, so the scaling stays in range.
     let n = unsafe { n.to_int_unchecked() };
 
